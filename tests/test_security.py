@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import jwt
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 from sqlmodel import Session, create_engine, select
 from uvicorn import Config
 
@@ -75,8 +76,8 @@ def token(client, username, password):
 
 
 @pytest.mark.parametrize("method,path", [
-    ("POST", "/predict"), ("GET", "/predictions/1"),
-], ids=["predict", "consulta"])
+    ("POST", "/predict"), ("GET", "/predictions/1"), ("POST", "/classify"),
+], ids=["predict", "consulta", "classify"])
 def test_protected_routes_require_token(client, method, path):
     kwargs = {"json": {"texto_cliente": "Onde esta meu pedido?"}} if method == "POST" else {}
     response = client.request(method, path, **kwargs)
@@ -89,8 +90,8 @@ def test_protected_routes_require_token(client, method, path):
     "empty_sub", "unknown_user", "wrong_algorithm",
 ])
 @pytest.mark.parametrize("method,path", [
-    ("POST", "/predict"), ("GET", "/predictions/1"),
-], ids=["predict", "consulta"])
+    ("POST", "/predict"), ("GET", "/predictions/1"), ("POST", "/classify"),
+], ids=["predict", "consulta", "classify"])
 def test_protected_routes_reject_invalid_token(client, case, method, path):
     claims = {"sub": "alice", "exp": datetime.now(timezone.utc) + timedelta(minutes=1)}
     key = os.environ["SECRET_KEY"]
@@ -116,6 +117,76 @@ def test_protected_routes_reject_invalid_token(client, case, method, path):
     assert response.headers["www-authenticate"] == "Bearer"
     with Session(database.engine) as session:
         assert session.exec(select(Prediction)).all() == []
+
+
+def test_classify_loads_model_at_startup_and_does_not_persist_text(client):
+    bearer = token(client, "alice", "alice-synthetic-password")
+    headers = {"Authorization": f"Bearer {bearer}"}
+    with TestClient(app) as started_client:
+        for message, expected in [
+            ("I want to track my order.", "track_order"),
+            ("How do I change the shipping address?", "change_shipping_address"),
+        ]:
+            response = started_client.post("/classify", json={"texto_cliente": message}, headers=headers)
+            assert response.status_code == 200
+            body = response.json()
+            assert set(body) == {"intencao_prevista", "probabilidade"}
+            assert body["intencao_prevista"] == expected
+            assert 0.0 <= body["probabilidade"] <= 1.0
+    with Session(database.engine) as session:
+        assert session.exec(select(Prediction)).all() == []
+
+
+@pytest.mark.parametrize("body,error_type", [
+    ({}, "missing"),
+    ({"texto_cliente": None}, "string_type"),
+    ({"texto_cliente": 123}, "string_type"),
+    ({"texto_cliente": "     "}, "string_too_short"),
+    ({"texto_cliente": "x" * 101}, "string_too_long"),
+    ({"texto_cliente": "Track my order", "outra_opcao": True}, "extra_forbidden"),
+], ids=["ausente", "nulo", "numero", "espacos", "longo", "extra"])
+def test_classify_rejects_invalid_input(client, body, error_type):
+    bearer = token(client, "alice", "alice-synthetic-password")
+    response = client.post("/classify", json=body, headers={"Authorization": f"Bearer {bearer}"})
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["type"] == error_type
+
+
+def test_agent_classifies_three_turns_with_session_and_real_api(client, capsys):
+    from agents.testing import ScriptedModel, assistant_message, function_call
+
+    from scripts.agente_atendimento import DEMO, conversar, criar_agente, mensagens_demo
+
+    replies = (
+        "Open your order history and select the order to view its tracking details.",
+        "For that order, open its details and check whether a refund request is available.",
+        "Open the order to see whether its shipping address can still be changed.",
+    )
+    model_steps = []
+    for turn, (message, reply) in enumerate(zip(DEMO, replies, strict=True), start=1):
+        model_steps.append([function_call("classificar_intencao", {"texto": message}, call_id=f"call_{turn}")])
+        model_steps.append([assistant_message(reply)])
+    model = ScriptedModel(model_steps)
+    bearer = token(client, "alice", "alice-synthetic-password")
+
+    async def run_demo():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver",
+            headers={"Authorization": f"Bearer {bearer}"},
+        ) as api:
+            await conversar(criar_agente(model), api, mensagens_demo())
+
+    with TestClient(app):
+        asyncio.run(run_demo())
+    out = capsys.readouterr().out
+    assert out.count("Classificador:") == 3
+    for expected in ("track_order", "get_refund", "change_shipping_address"):
+        assert expected in out
+    assert DEMO[0] in repr(model.calls[2].input)
+    assert DEMO[1] in repr(model.calls[4].input)
+    assert all(bearer not in repr(call.input) for call in model.calls)
+    model.assert_complete()
+    print(out, end="")
 
 
 def test_valid_login_creates_prediction_for_authenticated_owner(client):
@@ -237,7 +308,8 @@ def test_security_headers_and_cors(client):
 def test_openapi_documents_authentication_and_ownership_errors(client):
     schema = client.get("/openapi.json").json()
     paths = schema["paths"]
-    expected = {"/health": "get", "/auth/token": "post", "/predict": "post", "/predictions/{prediction_id}": "get"}
+    expected = {"/health": "get", "/auth/token": "post", "/predict": "post",
+                "/predictions/{prediction_id}": "get", "/classify": "post"}
     assert set(paths) == set(expected)
     for path, method in expected.items():
         operation = paths[path][method]
@@ -245,7 +317,7 @@ def test_openapi_documents_authentication_and_ownership_errors(client):
         assert "$ref" in operation["responses"]["200"]["content"]["application/json"]["schema"]
     assert "application/x-www-form-urlencoded" in paths["/auth/token"]["post"]["requestBody"]["content"]
     assert "application/json" in paths["/predict"]["post"]["requestBody"]["content"]
-    for path, method in [("/predict", "post"), ("/predictions/{prediction_id}", "get")]:
+    for path, method in [("/predict", "post"), ("/predictions/{prediction_id}", "get"), ("/classify", "post")]:
         assert paths[path][method]["security"] == [{"OAuth2PasswordBearer": []}]
     assert paths["/auth/token"]["post"]["responses"]["429"]["headers"]["Retry-After"]
     health = client.get("/health")

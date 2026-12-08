@@ -36,7 +36,7 @@ pure_eval==0.2.3
 pydantic==2.13.4
 pydantic_core==2.46.4
 Pygments==2.21.0
-PyJWT==2.13.0
+PyJWT==2.15.1
 pyparsing==3.3.2
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.3
@@ -63,3 +63,5 @@ joblib==1.6.0
 threadpoolctl==3.8.0
 narwhals==2.28.0
 cloudpickle==3.1.2
+openai==3.66.0
+openai-agents==0.26.2

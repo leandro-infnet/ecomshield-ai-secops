@@ -70,6 +70,7 @@ data/external/*
 models/
 *.pkl
 *.joblib
+!/artifacts/intent-classifier.joblib
 *.h5
 *.pt
 *.pth

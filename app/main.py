@@ -1,22 +1,35 @@
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
+import joblib
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import auth, documentation, health, predict
+from app.api.routes import auth, classify, documentation, health, predict
 from app.core.security import secret_key
 from app.db.database import init_db
+
+CLASSIFIER_PATH = Path(__file__).resolve().parents[1] / "artifacts/intent-classifier.joblib"
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     secret_key()
+    app.state.intent_classifier = joblib.load(CLASSIFIER_PATH)
     init_db()
     yield
 
 
-app = FastAPI(title="E-ComShield API", description="API demonstrativa consolidada no TP3. Autenticação JWT, registro de predições placeholder e consulta por proprietário. Ainda não há classificador treinado. Use somente dados sintéticos nos testes.", version="2.0.0", lifespan=lifespan, docs_url=None, redoc_url=None)
+app = FastAPI(
+    title="E-ComShield API",
+    description="Classificação de intenções de atendimento com autenticação JWT. "
+                "As rotas de predições demonstrativas mantêm o fluxo de persistência por proprietário.",
+    version="2.1.0",
+    lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None,
+)
 origins = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "").split(",") if origin.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"], allow_credentials=False)
 
@@ -38,6 +51,7 @@ async def security_headers(request, call_next):
 
 app.include_router(health.router, tags=["Operacional"])
 app.include_router(auth.router, tags=["Autenticação"])
+app.include_router(classify.router, tags=["Classificação"])
 app.include_router(predict.router, tags=["Predições"])
 
 app.include_router(documentation.router)
