@@ -1,8 +1,14 @@
-# 🛡️ E-ComShield — TP3 em desenvolvimento
+# 🛡️ E-ComShield — TP4
 
-API demonstrativa de atendimento para registrar uma intenção placeholder por mensagem e consultar o registro pelo proprietário. O projeto inclui EDA estatística e controles de segurança do TP2. No exercício 1 do TP3, foram ajustadas regressões de comprimento de texto em notebook, sem integração à API. **Ainda não há classificador treinado:** `track_refund_placeholder` e `confianca=0.0` não representam inferência nem probabilidade calibrada.
+API demonstrativa de atendimento que classifica 27 intenções de textos em inglês. `POST /classify` exige um JSON Web Token (JWT) válido e retorna a intenção e a probabilidade estimadas pelo pipeline treinado. O agente usa o OpenAI Agents SDK com Gemini e consulta a API como ferramenta de triagem.
 
 ## 📚 Percurso de leitura
+
+- [Relatório do TP4](docs/tp4-relatorio.md), [notebook executado](notebooks/03_classificacao_ecomshield.ipynb) e [pipeline serializado](artifacts/intent-classifier.joblib)
+- [Log parcial da avaliação de segurança](pentest/log_parcial.md)
+- [Fluxo de dados](docs/architecture/dfd.md), [ameaças](docs/security/stride.md), [glossário](docs/glossario.md) e [changelog](CHANGELOG.md)
+
+### Histórico
 
 - [Consolidação do TP3 e matriz da rubrica](docs/tp3-relatorio.md): exercícios 1–5 com evidências e planejamento técnico do exercício 6 concluído; colega adversário e confirmação de acesso ainda pendentes.
 - [Resumo técnico do TP2](docs/tp2-relatorio.md)
@@ -10,10 +16,9 @@ API demonstrativa de atendimento para registrar uma intenção placeholder por m
 - [Regressão do TP3: resultados e reprodução](docs/eda/tp3-regressao.md) e [notebook executado](notebooks/02_regressao_ecomshield.ipynb)
 - [Pergunta de classificação e distribuição das 27 intenções](docs/classificacao-tp3.md)
 - [Planejamento T2: modelo, atributos, avaliação e acordo adversarial pendente](docs/planejamento-t2.md)
-- [Fluxo de dados](docs/architecture/dfd.md), [ameaças](docs/security/stride.md), [mapa OWASP API Top 10](docs/security/owasp-api-top10.md) e [findings ZAP](docs/security/zap-findings.md)
+- [Mapa OWASP API Top 10](docs/security/owasp-api-top10.md) e [findings ZAP](docs/security/zap-findings.md)
 - [Auditoria final do TP3 e reprodução do ambiente sintético](docs/security/tp3-auditoria-final.md)
 - [CI do TP3: workflow, validação e proteção de main](docs/security/tp3-ci.md) e [evidências remotas de bloqueio e recuperação](docs/ci/index.md)
-- [Glossário](docs/glossario.md) e [changelog](CHANGELOG.md)
 
 ## 🚀 Início rápido
 
@@ -39,7 +44,25 @@ CORS_ORIGINS=http://127.0.0.1:3000
 venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers
 ```
 
-`GET /health` deve retornar `status: ok`. `POST /auth/token` recebe formulário `username` e `password`, devolvendo JWT válido por 30 minutos por padrão. O formulário também aceita os campos de compatibilidade OAuth2 `grant_type` (quando informado, somente `password`), `scope`, `client_id` e `client_secret`; a autenticação usa usuário e senha, sem conceder escopos ou autenticar aplicações clientes. Campos desconhecidos retornam 422. `POST /predict` exige `Authorization: Bearer <token>` e JSON com `texto_cliente` de 5 a 100 caracteres; retorna um ID e o placeholder. `GET /predictions/{id}` retorna apenas registro do dono autenticado, ou 404. A documentação OpenAPI está em `/docs`.
+`GET /health` retorna `status: ok`. `POST /auth/token` recebe formulário `username` e `password` e devolve JWT válido por 30 minutos por padrão. O formulário também aceita `grant_type` com valor `password`, `scope`, `client_id` e `client_secret` por compatibilidade com OAuth2. A autenticação usa usuário e senha. Campos desconhecidos retornam 422.
+
+Em `/docs`, autentique-se e execute `POST /classify` com `{"texto_cliente": "I want to track my order."}`. A resposta traz `intencao_prevista` e `probabilidade`, sem persistir a mensagem. A rota remove espaços nas extremidades e exige de 5 a 100 caracteres. Entradas inválidas recebem 422. A API carrega o artefato local confiável na inicialização, sem precisar do CSV para servir requisições.
+
+`POST /predict` registra predições demonstrativas com intenção fixa. `GET /predictions/{id}` retorna o registro do dono autenticado ou 404. As três rotas protegidas exigem `Authorization: Bearer <token>`.
+
+### Agente de atendimento
+
+Com a API em execução, defina `GEMINI_API_KEY` no `.env` local e atribua a `ECOMSHIELD_JWT` o `access_token` obtido em `/auth/token`. O modelo padrão é `gemini-3.1-flash-lite`. Para reproduzir a conversa de três turnos verificada com Gemini 3.5 Flash-Lite:
+
+```bash
+GEMINI_MODEL=gemini-3.5-flash-lite venv/bin/python -m scripts.agente_atendimento --demo
+```
+
+Remova `--demo` para digitar mensagens no console. Use dados sintéticos, pois as mensagens e o histórico são enviados ao Gemini. O JWT fica no cliente HTTP da ferramenta. Se expirar, obtenha outro em `/auth/token`.
+
+### Reproduzir o treinamento
+
+Coloque o CSV em `data/raw/bitext_intent.csv` e execute o [notebook](notebooks/03_classificacao_ecomshield.ipynb) da raiz ou da pasta `notebooks/` com o kernel do ambiente virtual. Ele produz as tabelas de avaliação, a matriz de confusão e `artifacts/intent-classifier.joblib`.
 
 ## 🔒 Segurança e limites
 
@@ -47,7 +70,7 @@ A API valida assinatura HS256, expiração e sujeito do JWT contra usuário exis
 
 `/auth/token` aceita **cinco tentativas por IP de conexão a cada 60 segundos**; a sexta recebe 429 e `Retry-After`. A janela curta dificulta tentativas rápidas de senha em uma instância local sem impor bloqueio permanente. O comando local usa `--no-proxy-headers` para que o Uvicorn preserve o IP da conexão, mesmo quando o cliente envia `X-Forwarded-For`. Sem essa opção, o Uvicorn confia por padrão em headers enviados por clientes loopback, permitindo contornar o limite ao variar o IP declarado. Atrás de um proxy real, será necessário configurar explicitamente os proxies confiáveis e a sanitização desses headers. O contador é em memória por processo e não serve como controle distribuído em múltiplas réplicas; requer armazenamento compartilhado e controles de infraestrutura em produção. HSTS só tem efeito em HTTPS; o servidor local HTTP é demonstrativo. `/docs` e `/redoc` usam CSP com nonce por resposta e assets do jsDelivr em versões fixadas com integridade SRI. As respostas da API usam política mais restritiva; veja as [correções e evidências da auditoria final](docs/security/tp3-auditoria-final.md).
 
-O SQLite local é demonstrativo. Não há migrações, recuperação de conta, rotação de chave, TLS na própria aplicação, monitoramento de abuso nem inferência real. Os textos enviados são armazenados no banco local; use apenas dados sintéticos em testes.
+O SQLite local é demonstrativo. Migrações, recuperação de conta, rotação de chave, TLS na própria aplicação e monitoramento de abuso estão fora do escopo atual. `/predict` armazena textos no banco local. O classificador foi avaliado em inglês e nas 27 intenções do Bitext. A probabilidade retornada é a estimativa da regressão logística, sem validação de calibração.
 
 ## ✅ Verificação
 
@@ -55,11 +78,8 @@ O SQLite local é demonstrativo. Não há migrações, recuperação de conta, r
 venv/bin/python -m pytest tests/ -v
 ```
 
-A suíte usa SQLite temporário, dados sintéticos e desabilita o carregamento de `.env`. A suíte final do exercício 4 tem 39 casos aprovados: os 37 cenários anteriores de autenticação, BOLA, entradas inválidas, limites válidos, headers, CORS e rate limiting, mais dois casos de nonce e integridade das interfaces de documentação. A [matriz de cobertura e evidência da execução](docs/security/tp3-testes.md) detalha os cenários e as limitações. O limite também é verificado com `X-Forwarded-For` variável na cadeia ASGI do Uvicorn configurada com proxy headers desabilitados. Veja o [relatório ZAP](docs/security/zap-findings.md) para escopo e achados do scan passivo. Um scan passivo não substitui testes autenticados de autorização nem comprova conformidade integral com o OWASP Top 10.
+A suíte usa SQLite temporário, dados sintéticos e desabilita o carregamento de `.env`. Exercita autenticação, isolamento por proprietário, validação de entradas, controles HTTP, carregamento do pipeline e uma sessão de três turnos do agente com provedor simulado. Consulte o [log parcial](pentest/log_parcial.md) para ver o resultado e a cobertura da avaliação de segurança.
 
-## Fontes e uso de IA
+## Referências
 
-- [OWASP API Security Top 10 de 2023](https://api-security.owasp.org/editions/2023/en/0x11-t10/)
-- [SQLModel: consultas filtradas](https://sqlmodel.tiangolo.com/tutorial/where/)
-- [OWASP ZAP: baseline passivo](https://www.zaproxy.org/docs/docker/baseline-scan/)
-- Codex (OpenAI) auxiliou no código, análise, testes e redação do TP2 e nos exercícios 1 a 6 do TP3; os artefatos distinguem execuções locais, planejamento e evidências remotas do GitHub fornecidas pelo aluno.
+As fontes técnicas e o crédito pelo uso de IA constam no [relatório do TP4](docs/tp4-relatorio.md#referências) e nos relatórios históricos.

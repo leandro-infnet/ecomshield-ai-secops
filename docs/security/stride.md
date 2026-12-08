@@ -22,4 +22,16 @@ A análise usa [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop
 | SQLite | Arquivo em `data/processed/`, ignorado pelo Git | Chaves de proprietário e consultas parametrizadas; sem migrações | Banco local é ponto único de falha |
 | Dataset de EDA | Arquivo bruto ignorado pelo Git | Análise preserva original e mede duplicatas | Reprodutor precisa obter o arquivo externo |
 
-Não há agente com ferramentas, pesos treinados ou prompt de sistema nesta etapa; riscos de prompt injection e envenenamento de modelo serão relevantes quando esses componentes existirem. O limite de 100 caracteres só contém o tamanho individual do payload. O [relatório ZAP](zap-findings.md) cobre a auditoria passiva e suas limitações.
+O limite de 100 caracteres só contém o tamanho individual do payload. O [relatório ZAP](zap-findings.md) cobre a auditoria passiva e suas limitações.
+
+## Classificador e agente no TP4
+
+| Ameaça | Cenário | Controle ou limite |
+| --- | --- | --- |
+| Falsificação de identidade | Cliente altera ou omite sua credencial em `/classify` | A API exige JWT válido e usuário existente. O modelo de linguagem não decide identidade. |
+| Adulteração | Pipeline substituído no disco ou dados de treino manipulados | A API lê um caminho fixo. A origem confiável do binário e a integridade dos dados dependem do controle do repositório e da implantação. O notebook registra os hashes de insumo e artefato. |
+| Divulgação | Mensagens e histórico cruzam a fronteira do provedor | O fluxo demonstrativo usa dados sintéticos, sessão em memória e tracing desativado. O JWT fica no contexto HTTP local. |
+| Negação de serviço | Provedor lento ou muitas chamadas concorrentes | Os clientes têm timeout e o SDK limita o número de iterações por mensagem. A API não tem quota geral de inferência. |
+| Elevação de privilégio | Instruções no texto tentam obter credenciais ou mudar pedidos | A única ferramenta chama o classificador, com URL e JWT fora do esquema visível ao modelo. O prompt orienta a triagem, mas não garante adesão. |
+
+O TP4 não acrescenta trilha de auditoria imutável. Veja o [log parcial](../../pentest/log_parcial.md) para os controles exercitados.

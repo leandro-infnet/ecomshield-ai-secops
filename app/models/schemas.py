@@ -18,6 +18,16 @@ class PredictRequest(BaseModel):
     texto_cliente: str = Field(min_length=5, max_length=100, description="Mensagem do cliente; de 5 a 100 caracteres", examples=["Onde esta meu pedido?"])
 
 
+class ClassifyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+    texto_cliente: str = Field(min_length=5, max_length=100, examples=["Where is my order?"])
+
+
+class ClassifyResponse(BaseModel):
+    intencao_prevista: str
+    probabilidade: float = Field(ge=0.0, le=1.0, description="Probabilidade estimada para a intenção prevista")
+
+
 class HealthResponse(BaseModel):
     status: Literal["ok"]
     servico: str

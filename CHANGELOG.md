@@ -1,5 +1,11 @@
 # 📝 Changelog
 
+## Ainda não publicado — TP4
+
+- Notebook de classificação com TF-IDF, regressão logística, busca em grade e avaliação em teste reservado.
+- `POST /classify` protegido por JWT, com pipeline carregado na inicialização e inferência sem gravação da mensagem.
+- Agente de triagem com OpenAI Agents SDK e Gemini via Chat Completions, além de testes de integração e log parcial de segurança.
+
 ## 📊 Ainda não publicado — TP3
 
 - Exercício 6: plano técnico T2 com TF-IDF, regressão logística, alternativa SVM, separação por grupos, avaliação e integração futura. Acordo com colega adversário, URL/IP e confirmação de acesso permanecem pendentes. Consolidação dos seis exercícios com matriz dos 12 itens da rubrica e limites das evidências.
