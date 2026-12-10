@@ -55,8 +55,11 @@ data/external/*
 
 # Bancos de dados locais
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
+data/sessoes/
 
 # =============================================================================
 # Jupyter Notebook

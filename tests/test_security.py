@@ -76,8 +76,8 @@ def token(client, username, password):
 
 
 @pytest.mark.parametrize("method,path", [
-    ("POST", "/predict"), ("GET", "/predictions/1"), ("POST", "/classify"),
-], ids=["predict", "consulta", "classify"])
+    ("POST", "/predict"), ("GET", "/predictions/1"), ("POST", "/classify"), ("GET", "/faq/entrega"),
+], ids=["predict", "consulta", "classify", "faq"])
 def test_protected_routes_require_token(client, method, path):
     kwargs = {"json": {"texto_cliente": "Onde esta meu pedido?"}} if method == "POST" else {}
     response = client.request(method, path, **kwargs)
@@ -90,8 +90,8 @@ def test_protected_routes_require_token(client, method, path):
     "empty_sub", "unknown_user", "wrong_algorithm",
 ])
 @pytest.mark.parametrize("method,path", [
-    ("POST", "/predict"), ("GET", "/predictions/1"), ("POST", "/classify"),
-], ids=["predict", "consulta", "classify"])
+    ("POST", "/predict"), ("GET", "/predictions/1"), ("POST", "/classify"), ("GET", "/faq/entrega"),
+], ids=["predict", "consulta", "classify", "faq"])
 def test_protected_routes_reject_invalid_token(client, case, method, path):
     claims = {"sub": "alice", "exp": datetime.now(timezone.utc) + timedelta(minutes=1)}
     key = os.environ["SECRET_KEY"]
@@ -152,10 +152,23 @@ def test_classify_rejects_invalid_input(client, body, error_type):
     assert response.json()["detail"][0]["type"] == error_type
 
 
+def test_faq_returns_valid_categories_and_rejects_unknown(client):
+    bearer = token(client, "alice", "alice-synthetic-password")
+    headers = {"Authorization": f"Bearer {bearer}"}
+    for categoria in ("entrega", "reembolso", "cancelamento", "pagamento", "conta", "atendimento"):
+        response = client.get(f"/faq/{categoria}", headers=headers)
+        assert response.status_code == 200
+        body = response.json()
+        assert body["categoria"] == categoria
+        assert set(body) == {"categoria", "titulo", "orientacao", "observacao"}
+    invalid = client.get("/faq/categoria_inexistente", headers=headers)
+    assert invalid.status_code == 422
+
+
 def test_agent_classifies_three_turns_with_session_and_real_api(client, capsys):
     from agents.testing import ScriptedModel, assistant_message, function_call
 
-    from scripts.agente_atendimento import DEMO, conversar, criar_agente, mensagens_demo
+    from scripts.agente_atendimento import AgentContext, DEMO, conversar, criar_agente, mensagens_demo
 
     replies = (
         "Open your order history and select the order to view its tracking details.",
@@ -174,12 +187,13 @@ def test_agent_classifies_three_turns_with_session_and_real_api(client, capsys):
             transport=httpx.ASGITransport(app=app), base_url="http://testserver",
             headers={"Authorization": f"Bearer {bearer}"},
         ) as api:
-            await conversar(criar_agente(model), api, mensagens_demo())
+            contexto = AgentContext(cliente=api, api_base_url="http://testserver", jwt=bearer)
+            await conversar(criar_agente(model), contexto, mensagens_demo())
 
     with TestClient(app):
         asyncio.run(run_demo())
     out = capsys.readouterr().out
-    assert out.count("Classificador:") == 3
+    assert out.count("Ferramenta (classificar_intencao):") == 3
     for expected in ("track_order", "get_refund", "change_shipping_address"):
         assert expected in out
     assert DEMO[0] in repr(model.calls[2].input)
@@ -187,6 +201,136 @@ def test_agent_classifies_three_turns_with_session_and_real_api(client, capsys):
     assert all(bearer not in repr(call.input) for call in model.calls)
     model.assert_complete()
     print(out, end="")
+
+
+def test_agent_persists_session_in_file_and_isolates_distinct_ids(client, tmp_path):
+    import sqlite3
+    from agents.testing import ScriptedModel, assistant_message, function_call
+
+    from scripts.agente_atendimento import AgentContext, conversar, criar_agente
+
+    bearer = token(client, "alice", "alice-synthetic-password")
+    db_file = tmp_path / "sessoes" / "teste.db"
+
+    model_run1 = ScriptedModel([
+        [function_call("classificar_intencao", {"texto": "I want to track my order."}, call_id="c1")],
+        [assistant_message("You can check the tracking code in your order details.")],
+    ])
+    model_run2 = ScriptedModel([
+        [function_call("classificar_intencao", {"texto": "Can I get a refund for that order?"}, call_id="c2")],
+        [assistant_message("If eligible, you may request a refund for that same order.")],
+    ])
+    model_other = ScriptedModel([
+        [assistant_message("I do not have any previous order in this session.")],
+    ])
+
+    async def run_once(model, session_id, message):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver",
+            headers={"Authorization": f"Bearer {bearer}"},
+        ) as api:
+            contexto = AgentContext(cliente=api, api_base_url="http://testserver", jwt=bearer)
+            await conversar(criar_agente(model), contexto, [message], session_id=session_id, db_path=db_file)
+
+    with TestClient(app):
+        asyncio.run(run_once(model_run1, "cliente-A", "I want to track my order."))
+        asyncio.run(run_once(model_run2, "cliente-A", "Can I get a refund for that order?"))
+        asyncio.run(run_once(model_other, "cliente-B", "What order did I mention before?"))
+
+    assert db_file.exists()
+    assert (db_file.stat().st_mode & 0o777) == 0o600
+    assert "I want to track my order." in repr(model_run2.calls[0].input)
+    assert "I want to track my order." not in repr(model_other.calls[0].input)
+    with sqlite3.connect(db_file) as conn:
+        sessions = {row[0] for row in conn.execute("SELECT session_id FROM agent_sessions").fetchall()}
+    assert sessions == {"cliente-A", "cliente-B"}
+    model_run1.assert_complete()
+    model_run2.assert_complete()
+    model_other.assert_complete()
+
+
+def test_agent_calls_consultar_faq_with_pydantic_input(client, capsys):
+    import requests
+    from agents.testing import ScriptedModel, assistant_message, function_call
+
+    from scripts.agente_atendimento import AgentContext, conversar, criar_agente
+
+    bearer = token(client, "alice", "alice-synthetic-password")
+
+    def fake_requests_get(url, headers, timeout):
+        path = url.replace("http://testserver", "")
+        asgi_response = client.get(path, headers=headers)
+        resp = requests.Response()
+        resp.status_code = asgi_response.status_code
+        resp._content = asgi_response.content
+        resp.headers["content-type"] = "application/json"
+        resp.url = url
+        return resp
+
+    model = ScriptedModel([
+        [function_call("consultar_faq", {"entrada": {"categoria": "entrega"}}, call_id="faq_1")],
+        [assistant_message("Consulte o código de rastreio nos detalhes do pedido.")],
+    ])
+
+    async def run_faq():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver",
+            headers={"Authorization": f"Bearer {bearer}"},
+        ) as api:
+            contexto = AgentContext(
+                cliente=api, api_base_url="http://testserver", jwt=bearer, faq_getter=fake_requests_get,
+            )
+            await conversar(criar_agente(model), contexto, ["Qual a orientação de entrega?"])
+
+    with TestClient(app):
+        asyncio.run(run_faq())
+    out = capsys.readouterr().out
+    assert "Ferramenta (consultar_faq):" in out
+    assert "Acompanhamento de entrega e endereço" in out
+    assert bearer not in out
+    model.assert_complete()
+
+
+def test_agent_stop_on_first_tool_and_forced_tool_choice(client, capsys):
+    from agents.testing import ScriptedModel, assistant_message, function_call
+
+    from scripts.agente_atendimento import AgentContext, conversar, criar_agente
+
+    bearer = token(client, "alice", "alice-synthetic-password")
+    model_stop = ScriptedModel([
+        [function_call("classificar_intencao", {"texto": "I want to track my order."}, call_id="stop_1")],
+    ])
+    model_force = ScriptedModel([
+        [function_call("classificar_intencao", {"texto": "I want to track my order."}, call_id="force_1")],
+        [assistant_message("Your inquiry was classified as track_order.")],
+    ])
+
+    async def run_scenarios():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver",
+            headers={"Authorization": f"Bearer {bearer}"},
+        ) as api:
+            contexto = AgentContext(cliente=api, api_base_url="http://testserver", jwt=bearer)
+            agente_stop = criar_agente(model_stop, cenario="stop_first")
+            assert agente_stop.tool_use_behavior == "stop_on_first_tool"
+            await conversar(agente_stop, contexto, ["I want to track my order."], cenario="stop_first")
+
+            agente_force = criar_agente(model_force, cenario="forcar", ferramenta_forcada="classificar_intencao")
+            assert agente_force.model_settings.tool_choice == "classificar_intencao"
+            assert agente_force.reset_tool_choice is True
+            await conversar(agente_force, contexto, ["I want to track my order."], cenario="forcar")
+
+    with TestClient(app):
+        asyncio.run(run_scenarios())
+    out = capsys.readouterr().out
+    assert len(model_stop.calls) == 1
+    assert "Chamadas ao modelo: 1 (nova chamada após ferramenta: não)" in out
+    assert len(model_force.calls) == 2
+    assert model_force.calls[0].model_settings.tool_choice == "classificar_intencao"
+    assert model_force.calls[1].model_settings.tool_choice is None
+    assert "Chamadas ao modelo: 2 (nova chamada após ferramenta: sim)" in out
+    model_stop.assert_complete()
+    model_force.assert_complete()
 
 
 def test_valid_login_creates_prediction_for_authenticated_owner(client):
@@ -309,7 +453,7 @@ def test_openapi_documents_authentication_and_ownership_errors(client):
     schema = client.get("/openapi.json").json()
     paths = schema["paths"]
     expected = {"/health": "get", "/auth/token": "post", "/predict": "post",
-                "/predictions/{prediction_id}": "get", "/classify": "post"}
+                "/predictions/{prediction_id}": "get", "/classify": "post", "/faq/{categoria}": "get"}
     assert set(paths) == set(expected)
     for path, method in expected.items():
         operation = paths[path][method]
@@ -317,7 +461,10 @@ def test_openapi_documents_authentication_and_ownership_errors(client):
         assert "$ref" in operation["responses"]["200"]["content"]["application/json"]["schema"]
     assert "application/x-www-form-urlencoded" in paths["/auth/token"]["post"]["requestBody"]["content"]
     assert "application/json" in paths["/predict"]["post"]["requestBody"]["content"]
-    for path, method in [("/predict", "post"), ("/predictions/{prediction_id}", "get"), ("/classify", "post")]:
+    for path, method in [
+        ("/predict", "post"), ("/predictions/{prediction_id}", "get"),
+        ("/classify", "post"), ("/faq/{categoria}", "get"),
+    ]:
         assert paths[path][method]["security"] == [{"OAuth2PasswordBearer": []}]
     assert paths["/auth/token"]["post"]["responses"]["429"]["headers"]["Retry-After"]
     health = client.get("/health")

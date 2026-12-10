@@ -46,3 +46,13 @@ class PredictResponse(BaseModel):
     id: int
     intencao_prevista: str = Field(description="Placeholder demonstrativo; não é classificação por modelo treinado")
     confianca: float = Field(description="Valor demonstrativo 0.0; não é probabilidade calibrada")
+
+
+FaqCategoria = Literal["entrega", "reembolso", "cancelamento", "pagamento", "conta", "atendimento"]
+
+
+class FaqResponse(BaseModel):
+    categoria: FaqCategoria
+    titulo: str = Field(description="Título sintético do tópico de FAQ")
+    orientacao: str = Field(description="Orientação demonstrativa para a categoria consultada")
+    observacao: str = Field(description="Limitação ou condição aplicável ao atendimento demonstrativo")

@@ -6,7 +6,7 @@ import joblib
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import auth, classify, documentation, health, predict
+from app.api.routes import auth, classify, documentation, faq, health, predict
 from app.core.security import secret_key
 from app.db.database import init_db
 
@@ -52,6 +52,7 @@ async def security_headers(request, call_next):
 app.include_router(health.router, tags=["Operacional"])
 app.include_router(auth.router, tags=["Autenticação"])
 app.include_router(classify.router, tags=["Classificação"])
+app.include_router(faq.router, tags=["FAQ"])
 app.include_router(predict.router, tags=["Predições"])
 
 app.include_router(documentation.router)
