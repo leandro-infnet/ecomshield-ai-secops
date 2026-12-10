@@ -40,4 +40,4 @@ flowchart LR
     API -->|intenção e probabilidade| Agente
 ```
 
-O agente é um processo cliente. A API do Gemini fica fora do host e recebe o contexto da conversa a cada execução do agente. O JWT é enviado apenas ao E-ComShield pelo cliente da ferramenta. O FastAPI valida identidade e texto, usa o pipeline carregado na inicialização e devolve a estimativa sem gravar a mensagem no SQLite. [Relatório do TP4](../tp4-relatorio.md)
+O agente é um processo cliente. A API do Gemini fica fora do host e recebe o contexto da conversa a cada execução do agente. O JWT é enviado apenas ao E-ComShield pelo cliente da ferramenta. O FastAPI valida identidade e texto, usa o pipeline carregado na inicialização e devolve a estimativa sem gravar a mensagem no SQLite. [Código do agente](../../scripts/agente_atendimento.py)

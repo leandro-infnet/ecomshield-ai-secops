@@ -1,11 +1,10 @@
-# 🛡️ E-ComShield — TP4
+# 🛡️ E-ComShield — TP5
 
 API demonstrativa de atendimento que classifica 27 intenções de textos em inglês. `POST /classify` exige um JSON Web Token (JWT) válido e retorna a intenção e a probabilidade estimadas pelo pipeline treinado. O agente usa o OpenAI Agents SDK com Gemini e consulta a API como ferramenta de triagem.
 
 ## 📚 Percurso de leitura
 
-- [Relatório do TP4](docs/tp4-relatorio.md), [notebook executado](notebooks/03_classificacao_ecomshield.ipynb) e [pipeline serializado](artifacts/intent-classifier.joblib)
-- [Log parcial da avaliação de segurança](pentest/log_parcial.md)
+- [Agente de atendimento](scripts/agente_atendimento.py), [notebook de classificação](notebooks/03_classificacao_ecomshield.ipynb) e [pipeline serializado](artifacts/intent-classifier.joblib)
 - [Fluxo de dados](docs/architecture/dfd.md), [ameaças](docs/security/stride.md), [glossário](docs/glossario.md) e [changelog](CHANGELOG.md)
 
 ### Histórico
@@ -78,8 +77,8 @@ O SQLite local é demonstrativo. Migrações, recuperação de conta, rotação 
 venv/bin/python -m pytest tests/ -v
 ```
 
-A suíte usa SQLite temporário, dados sintéticos e desabilita o carregamento de `.env`. Exercita autenticação, isolamento por proprietário, validação de entradas, controles HTTP, carregamento do pipeline e uma sessão de três turnos do agente com provedor simulado. Consulte o [log parcial](pentest/log_parcial.md) para ver o resultado e a cobertura da avaliação de segurança.
+A suíte usa SQLite temporário, dados sintéticos e desabilita o carregamento de `.env`. Exercita autenticação, isolamento por proprietário, validação de entradas, controles HTTP, carregamento do pipeline e uma sessão de três turnos do agente com provedor simulado.
 
 ## Referências
 
-As fontes técnicas e o crédito pelo uso de IA constam no [relatório do TP4](docs/tp4-relatorio.md#referências) e nos relatórios históricos.
+O relatório, as referências e o log parcial do TP4 podem ser consultados no histórico do Git, no commit `1bd8ba1`. Para ler os documentos, use `git show 1bd8ba1:docs/tp4-relatorio.md` e `git show 1bd8ba1:pentest/log_parcial.md`.
