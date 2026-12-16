@@ -64,12 +64,12 @@ Os registros de segurança abrangem revisão de código, verificações defensiv
 | 4.04 | `POST /classify` autenticado com intenção e probabilidade | Com evidência | Rota protegida e contrato verificado em teste local. [Rota](../app/api/routes/classify.py), [testes](../tests/test_security.py). |
 | 4.05 | Modelo serializado carregado na inicialização | Com evidência | Artefato versionado e teste de carregamento no ciclo de vida da API. [Artefato](../artifacts/intent-classifier.joblib), [testes](../tests/test_security.py). |
 | 4.06 | Agent, Runner e ferramenta para `/classify` | Com evidência | Integração no agente e chamadas registradas. [Agente](../scripts/agente_atendimento.py), [demonstração](evidencias-tp5/agente-persistencia.md). |
-| 4.07 | Três turnos com intenções distintas e respostas | Parcial | A suíte cobre três turnos com modelo de teste. Na demonstração com Gemini, registrei duas intenções na sessão principal e um turno de isolamento em outra sessão. Ainda falta uma demonstração com três intenções na mesma sessão. [Testes](../tests/test_security.py), [demonstração](evidencias-tp5/agente-persistencia.md). |
+| 4.07 | Três turnos com intenções distintas e respostas | Com evidência | Demonstrei uma sessão com Gemini em que o agente classificou três intenções distintas, chamou a FAQ e respondeu a cada pedido. [Demonstração de três turnos](evidencias-assessment/agente-tres-turnos.md). |
 | 4.08 | Dois casos adversariais de JWT com evidência em jwt_tool | Pendente | Há testes defensivos de JWT na API própria. A evidência específica da ferramenta ficou pendente. [Testes](../tests/test_security.py). |
 | 4.09 | Reconhecimento ativo documentado com Kiterunner e Nmap | Pendente | O inventário local documenta a API própria. Falta a evidência do reconhecimento no escopo adversarial. [Plano T2](planejamento-t2.md). |
 | 4.10 | BOLA, BFLA, IDOR e fuzzing documentados | Parcial | Há evidência defensiva de autorização por objeto e validação. Cobertura adversarial e evidência das ferramentas indicadas seguem pendentes. [Testes](../tests/test_security.py), [relatório de segurança](../pentest/relatorio-final.md). |
 | 4.11 | Log parcial com método, respostas e evidências | Parcial | O registro histórico descreve a avaliação defensiva do E-ComShield. A consolidação dessas evidências para a entrega está pendente. |
-| 4.12 | Avaliação preliminar com hipóteses fundamentadas | Parcial | Registrei hipóteses no TP4 e achados da API própria no TP5. A relação entre cada hipótese e sua evidência ainda está pendente na versão da entrega. [Relatório de segurança](../pentest/relatorio-final.md). |
+| 4.12 | Avaliação preliminar com hipóteses fundamentadas | Com evidência | Relacionei as hipóteses do TP4 aos trechos de código e aos achados registrados no TP5 para a API própria. [Avaliação preliminar da API própria](#avaliação-preliminar-da-api-própria). |
 
 ## 5. Demonstração final e relatório de segurança
 
@@ -90,6 +90,16 @@ Os registros de segurança abrangem revisão de código, verificações defensiv
 | 5.13 | Correção técnica para cada achado reportado pelo colega | Pendente | Há propostas para os achados próprios. A cobertura deste critério depende do relatório externo ou de aceite de equivalência. [Análise técnica](../pentest/resposta-colega.md). |
 | 5.14 | Lições aprendidas ligadas aos conceitos da disciplina | Com evidência | O relatório relaciona achados a controles e decisões de desenvolvimento. [Lições aprendidas](../pentest/relatorio-final.md). |
 | 5.15 | Mudanças no desenvolvimento que preveniriam os problemas | Com evidência | O relatório descreve medidas preventivas ligadas aos achados da API própria. [Lições aprendidas](../pentest/relatorio-final.md). |
+
+## Avaliação preliminar da API própria
+
+No TP4, levantei três hipóteses a partir da revisão defensiva da API do E-ComShield. A revisão do TP5 detalhou as condições observadas no código. O impacto em produção permanece condicionado ao ambiente, à configuração e ao uso do sistema.
+
+| Hipótese do TP4 | Evidência e desdobramento no TP5 |
+| --- | --- |
+| A autenticação permite identificar o usuário, mas a API pode consumir recursos sem uma quota por conta. | As rotas de inferência e gravação autenticam o solicitante sem aplicar uma quota por usuário. O TP5 registrou essa lacuna como ACH-01. [Classificação](../app/api/routes/classify.py), [predição](../app/api/routes/predict.py), [relatório](../pentest/relatorio-final.md). |
+| O limite de login pode ter efeito diferente quando a API roda em mais de um processo. | O contador de tentativas fica na memória do processo. Os testes locais demonstram a janela e o bloqueio em um processo. O TP5 documentou o limite desse desenho em ACH-02. [Implementação](../app/api/routes/auth.py), [testes](../tests/test_security.py), [relatório](../pentest/relatorio-final.md). |
+| A segurança da inicialização depende da integridade do modelo serializado. | A API carrega o artefato local na inicialização sem verificar sua integridade criptográfica. O TP5 registrou essa condição em ACH-04, com impacto condicionado à possibilidade de alterar o arquivo. [Inicialização](../app/main.py), [relatório](../pentest/relatorio-final.md). |
 
 ## Entrega final
 
