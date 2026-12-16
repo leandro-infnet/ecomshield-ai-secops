@@ -17,7 +17,7 @@ Os registros de segurança abrangem revisão de código, verificações defensiv
 | 1.07 | `POST /predict` com 401 sem token e 200 com token válido | Com evidência | Respostas registradas para a API local e casos na suíte. [Auditoria do TP3](security/tp3-auditoria-final.md), [testes](../tests/test_security.py). |
 | 1.08 | DFD com entradas, saídas, componentes e fronteiras | Com evidência | Diagrama e descrição dos fluxos. [DFD](architecture/dfd.md). |
 | 1.09 | Análise CIA de pelo menos três componentes | Com evidência | Confidencialidade, integridade e disponibilidade por componente. [Análise de ameaças](security/stride.md). |
-| 1.10 | Repositório organizado e acessível ao professor | Parcial | O repositório local está organizado. O acesso do professor ao repositório e às evidências da entrega ainda está por confirmar. |
+| 1.10 | Repositório organizado e acessível ao professor | Com evidência | Consultei sem credenciais o repositório e a revisão `5d8c059` pelo GitHub. As duas consultas retornaram HTTP 200. [Repositório](https://github.com/leandro-infnet/ecomshield-ai-secops), [revisão conferida](https://github.com/leandro-infnet/ecomshield-ai-secops/commit/5d8c059c89ec8fbce10c8ac4e4c2b57176ad2b9e). |
 | 1.11 | README com instalação e execução | Com evidência | Início rápido, pré-requisitos e fluxos da API e do agente. [README](../README.md). |
 
 ## 2. Estatística, controles da API e ZAP
@@ -52,7 +52,7 @@ Os registros de segurança abrangem revisão de código, verificações defensiv
 | 3.09 | Modelo candidato e engenharia de atributos no plano T2 | Com evidência | Representação textual, modelo e estratégia de avaliação. [Plano T2](planejamento-t2.md). |
 | 3.10 | Colega adversário e endereço do alvo | Pendente | O TP5 registrou ausência de par designado e de autorização escrita. [Registro de escopo](../pentest/resposta-colega.md). |
 | 3.11 | Checklist de resolução dos alertas Medium e High | Com evidência | Reteste passivo do TP3 sem alertas Medium ou High no escopo auditado. [Checklist e reteste](security/tp3-auditoria-final.md). |
-| 3.12 | `/docs` acessível e contratos dos endpoints atualizados | Parcial | A suíte atual confirma que `/docs` retorna 200 e verifica as seis operações e seus esquemas de saída. O registro em navegador é do TP3. A apresentação no navegador e a conferência completa dos esquemas de entrada da versão atual seguem pendentes. [Testes](../tests/test_security.py), [auditoria do TP3](security/tp3-auditoria-final.md). |
+| 3.12 | `/docs` acessível e contratos dos endpoints atualizados | Com evidência | Abri o Swagger no Chromium com a API 2.1.0 em Uvicorn local. `/docs` e `/openapi.json` retornaram HTTP 200. Conferi as entradas, os esquemas de resposta 200 e a exigência de JWT nas seis operações, incluindo classificação e FAQ. A verificação usou um banco SQLite temporário. [Captura do Swagger](evidencias-assessment/swagger.png), [registro dos contratos](evidencias-assessment/openapi-verificacao.json). |
 
 ## 4. Classificador, agente e avaliação parcial de segurança
 
