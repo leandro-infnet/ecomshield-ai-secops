@@ -103,4 +103,4 @@ No TP4, levantei três hipóteses a partir da revisão defensiva da API do E-Com
 
 ## Entrega final
 
-A entrega inclui o PDF `nome_sobrenome_PB.PDF` e a apresentação ao vivo. Já tenho os registros de persistência e controle do ciclo para apoiar a demonstração do agente. O PDF e a conferência de acesso às evidências ainda estão pendentes. No relatório do TP5, registrei também as lacunas de evidência sobre atribuição indevida de campos e condições de corrida.
+Preparei o PDF da entrega com os resultados, os links para as evidências e as pendências por escopo. A postagem no Moodle e a apresentação ao vivo ainda estão pendentes. Para a demonstração, já tenho os registros de persistência, controle do ciclo e três intenções em uma conversa. O relatório do TP5 também registra lacunas de evidência sobre atribuição indevida de campos e condições de corrida.
