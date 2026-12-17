@@ -103,4 +103,4 @@ No TP4, levantei três hipóteses a partir da revisão defensiva da API do E-Com
 
 ## Entrega final
 
-Preparei o PDF da entrega com os resultados, os links para as evidências e as pendências por escopo. A postagem no Moodle e a apresentação ao vivo ainda estão pendentes. Para a demonstração, já tenho os registros de persistência, controle do ciclo e três intenções em uma conversa. O relatório do TP5 também registra lacunas de evidência sobre atribuição indevida de campos e condições de corrida.
+Preparei o PDF da entrega com os resultados, os links para as evidências e as pendências por escopo. Também organizei os slides e a sequência da demonstração, com registros de persistência, controle do ciclo e três intenções em uma conversa. A gravação, a postagem no Moodle e a apresentação ao vivo ainda estão pendentes. O relatório do TP5 também registra lacunas de evidência sobre atribuição indevida de campos e condições de corrida.
