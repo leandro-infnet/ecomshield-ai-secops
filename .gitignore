@@ -173,6 +173,7 @@ semgrep-*.json
 /scripts/poc_achados_locais.py
 /scripts/verificacao_autorizacao_local.py
 /pentest/evidencias/local/
+/pentest/evidencias/images/
 
 # =============================================================================
 # CI/CD e infra
