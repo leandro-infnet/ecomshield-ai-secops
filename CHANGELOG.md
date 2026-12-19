@@ -1,5 +1,12 @@
 # 📝 Changelog
 
+## Ainda não publicado — Assessment
+
+- Log de pentest da API própria em loopback, com Nmap, Kiterunner, SQLmap em `GET /predictions/{id}` e `POST /predict`, verificação de BOLA, BFLA e parâmetros malformados e provas funcionais dos achados ACH-01 a ACH-03.
+- Correção do ACH-05: `GET /predictions/{prediction_id}` rejeita com `422` identificadores fora de 1 a 2^63 − 1, que antes causavam `500`. Seis testes novos; suíte com 75 casos.
+- Scripts `verificacao_autorizacao_local.py` e `poc_achados_locais.py` restritos a loopback, e `empacotar_entrega.py`, que monta o zip da entrega e recusa arquivos ou menções de uso privado.
+- Relatório de segurança com cinco achados, resposta técnica com a causa raiz do ACH-05 e mapa de cobertura atualizado (51 critérios com evidência, 7 parciais e 4 pendentes).
+
 ## Ainda não publicado — TP4
 
 - Notebook de classificação com TF-IDF, regressão logística, busca em grade e avaliação em teste reservado.

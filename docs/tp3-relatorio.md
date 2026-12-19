@@ -53,7 +53,7 @@ terceiros. Os documentos de detalhe preservam os limites e artefatos sanitizados
 
 ## Fontes e uso de IA
 
-Consolidação baseada no enunciado e orientações do TP3 e nos artefatos locais
+Consolidação baseada nos requisitos e orientações do TP3 e nos artefatos locais
 vinculados. As fontes técnicas estão nos respectivos relatórios. Codex (OpenAI)
 auxiliou na implementação, verificações e documentação dos exercícios; esta
 consolidação distingue resultados registrados, propostas e pendências.

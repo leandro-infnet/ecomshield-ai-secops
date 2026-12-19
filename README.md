@@ -6,7 +6,8 @@ API demonstrativa de atendimento que classifica 27 intenções de textos em ingl
 
 - [Agente de atendimento](scripts/agente_atendimento.py), [rota de FAQ](app/api/routes/faq.py), [notebook de classificação](notebooks/03_classificacao_ecomshield.ipynb) e [pipeline serializado](artifacts/intent-classifier.joblib)
 - [Evidência de persistência e isolamento do agente](docs/evidencias-tp5/agente-persistencia.md) e [comparação de controle de ciclo](docs/evidencias-tp5/agente-controle-ciclo.md)
-- [Relatório técnico de avaliação defensiva](pentest/relatorio-final.md), [resposta técnica às vulnerabilidades](pentest/resposta-colega.md) e [saída da suíte pytest](pentest/evidencias/pytest-tp5.txt)
+- [Relatório técnico de avaliação defensiva](pentest/relatorio-final.md), [log de pentest da API própria](pentest/log-pentest.md), [resposta técnica às vulnerabilidades](pentest/resposta-colega.md) e [saída da suíte pytest](pentest/evidencias/pytest-assessment.txt)
+- [Cobertura da rubrica do Assessment, critério a critério](docs/assessment-cobertura.md)
 - [Fluxo de dados](docs/architecture/dfd.md), [ameaças](docs/security/stride.md), [glossário](docs/glossario.md) e [changelog](CHANGELOG.md)
 
 ### Histórico
@@ -79,13 +80,40 @@ A API valida assinatura HS256, expiração e sujeito do JWT contra usuário exis
 
 O SQLite local é demonstrativo. Migrações, recuperação de conta, rotação de chave, TLS na própria aplicação e monitoramento de abuso estão fora do escopo atual. `/predict` armazena textos no banco local. O classificador foi avaliado em inglês e nas 27 intenções do Bitext. A probabilidade retornada é a estimativa da regressão logística, sem validação de calibração.
 
+### Reproduzir as verificações locais de segurança
+
+Os registros de [pentest da API própria](pentest/log-pentest.md) usam um ambiente isolado em loopback, com banco SQLite temporário e as contas sintéticas `alice` e `bob`. Em um terminal, na raiz:
+
+```bash
+PYTHONPATH=. venv/bin/python scripts/ambiente_pentest.py --porta 18081
+```
+
+Em outro terminal, com a API no ar, informe em `--ambiente` o caminho do `ambiente.json` exibido pelo comando anterior:
+
+```bash
+venv/bin/python scripts/verificacao_autorizacao_local.py --ambiente <caminho>/ambiente.json  # BOLA, BFLA e parâmetros malformados
+venv/bin/python scripts/poc_achados_locais.py quota-e-jwt --ambiente <caminho>/ambiente.json  # ACH-01 e ACH-03
+```
+
+O ACH-02 usa as fases `limite-antes` e `limite-depois`, com um reinício do processo entre elas. Os scripts recusam endereços fora de loopback. Nmap, Kiterunner e SQLmap são ferramentas externas; os comandos usados estão no log. O arquivo `ambiente.json` guarda credenciais sintéticas geradas na execução e não deve ser publicado.
+
+### Gerar um ZIP auxiliar do projeto
+
+```bash
+venv/bin/python -m pip install PyMuPDF==1.26.7
+venv/bin/python scripts/empacotar_entrega.py --listar
+venv/bin/python scripts/empacotar_entrega.py --pdf nome_sobrenome_PB.PDF --saida ../nome_sobrenome_PB.zip
+```
+
+O script verifica o inventário do Git, recusa links simbólicos e aplica as exclusões locais também aos arquivos já versionados. Para incluir o PDF, exige a leitura do texto com PyMuPDF e recusa anexos e referências locais no documento. A conferência do ZIP compara as entradas gravadas com os bytes já verificados. O dataset em `data/raw/` fica fora do pacote e pode ser obtido pela fonte indicada neste README.
+
 ## ✅ Verificação
 
 ```bash
 venv/bin/python -m pytest tests/ -v
 ```
 
-A suíte usa SQLite temporário, dados sintéticos e desabilita o carregamento de `.env`. Exercita autenticação, isolamento por proprietário, validação de entradas, controles HTTP, rota `/faq/{categoria}`, carregamento do pipeline, persistência/isolamento em `SQLiteSession`, chamada Pydantic de `consultar_faq` e os modos `stop_on_first_tool` e `tool_choice` com provedor simulado (69 testes aprovados).
+A suíte usa SQLite temporário, dados sintéticos e desabilita o carregamento de `.env`. Exercita autenticação, isolamento por proprietário, validação de entradas, controles HTTP, rota `/faq/{categoria}`, carregamento do pipeline, persistência/isolamento em `SQLiteSession`, chamada Pydantic de `consultar_faq` e os modos `stop_on_first_tool` e `tool_choice` com provedor simulado (75 testes aprovados).
 
 ## Referências
 

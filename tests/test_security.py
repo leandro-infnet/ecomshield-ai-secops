@@ -377,6 +377,21 @@ def test_prediction_ownership(client):
         assert denied.json() == {"detail": "Predição não encontrada"}
 
 
+@pytest.mark.parametrize("prediction_id,expected", [
+    ("9223372036854775807", 404),
+    ("9223372036854775808", 422),
+    ("999999999999999999999999999999", 422),
+    ("0", 422),
+    ("-1", 422),
+    ("abc", 422),
+], ids=["maior_int64", "acima_int64", "trinta_digitos", "zero", "negativo", "texto"])
+def test_prediction_id_outside_integer_range_is_rejected_without_server_error(client, prediction_id, expected):
+    alice = token(client, "alice", "alice-synthetic-password")
+    response = client.get(f"/predictions/{prediction_id}", headers={"Authorization": f"Bearer {alice}"})
+    assert response.status_code == expected
+    assert response.headers["x-content-type-options"] == "nosniff"
+
+
 @pytest.mark.parametrize("body,error_type", [
     ({"texto_cliente": "Preciso de ajuda", "admin": True}, "extra_forbidden"),
     ({"texto_cliente": "Preciso de ajuda", "owner_id": 2}, "extra_forbidden"),
@@ -472,7 +487,13 @@ def test_openapi_documents_authentication_and_ownership_errors(client):
     assert health.json() == {"status": "ok", "servico": "E-ComShield API operacional"}
     assert {"401", "429"} <= paths["/auth/token"]["post"]["responses"].keys()
     assert "401" in paths["/predict"]["post"]["responses"]
-    assert {"401", "404"} <= paths["/predictions/{prediction_id}"]["get"]["responses"].keys()
+    prediction_operation = paths["/predictions/{prediction_id}"]["get"]
+    assert {"401", "404"} <= prediction_operation["responses"].keys()
+    validation_schema = prediction_operation["responses"]["422"]["content"]["application/json"]["schema"]
+    assert validation_schema["$ref"] == "#/components/schemas/HTTPValidationError"
+    prediction_id, = prediction_operation["parameters"]
+    assert prediction_id["schema"]["minimum"] == 1
+    assert prediction_id["schema"]["maximum"] == 2**63 - 1
 
 
 def test_rate_limit_blocks_and_recovers_after_window(client, monkeypatch):
