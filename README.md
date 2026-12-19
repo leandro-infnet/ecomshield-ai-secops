@@ -1,4 +1,6 @@
-# 🛡️ E-ComShield — TP5
+# 🛡️ E-ComShield
+
+Este repositório reúne a entrega final do Projeto de Bloco: Análise e Segurança de Agentes de IA.
 
 API demonstrativa de atendimento que classifica 27 intenções de textos em inglês. `POST /classify` exige um JSON Web Token (JWT) válido e retorna a intenção e a probabilidade estimadas pelo pipeline treinado. O agente usa o OpenAI Agents SDK com Gemini e consulta a API como ferramenta de triagem.
 
@@ -7,7 +9,7 @@ API demonstrativa de atendimento que classifica 27 intenções de textos em ingl
 - [Agente de atendimento](scripts/agente_atendimento.py), [rota de FAQ](app/api/routes/faq.py), [notebook de classificação](notebooks/03_classificacao_ecomshield.ipynb) e [pipeline serializado](artifacts/intent-classifier.joblib)
 - [Evidência de persistência e isolamento do agente](docs/evidencias-tp5/agente-persistencia.md) e [comparação de controle de ciclo](docs/evidencias-tp5/agente-controle-ciclo.md)
 - [Relatório técnico de avaliação defensiva](pentest/relatorio-final.md), [log de pentest da API própria](pentest/log-pentest.md), [resposta técnica às vulnerabilidades](pentest/resposta-colega.md) e [saída da suíte pytest](pentest/evidencias/pytest-assessment.txt)
-- [Cobertura da rubrica do Assessment, critério a critério](docs/assessment-cobertura.md)
+- [Cobertura da rubrica do Projeto de Bloco, critério a critério](docs/assessment-cobertura.md)
 - [Fluxo de dados](docs/architecture/dfd.md), [ameaças](docs/security/stride.md), [glossário](docs/glossario.md) e [changelog](CHANGELOG.md)
 
 ### Histórico
