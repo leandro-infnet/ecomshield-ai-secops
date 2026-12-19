@@ -1,0 +1,80 @@
+{
+  "api": {
+    "title": "E-ComShield API",
+    "description": "Classificação de intenções de atendimento com autenticação JWT. As rotas de predições demonstrativas mantêm o fluxo de persistência por proprietário.",
+    "version": "2.1.0"
+  },
+  "openapi": "3.1.0",
+  "docs_http": 200,
+  "openapi_http": 200,
+  "operacoes": [
+    {
+      "metodo": "GET",
+      "rota": "/health",
+      "entrada": null,
+      "resposta_200": "HealthResponse",
+      "jwt": false
+    },
+    {
+      "metodo": "POST",
+      "rota": "/auth/token",
+      "entrada": {
+        "media_type": "application/x-www-form-urlencoded",
+        "modelo": "LoginRequest"
+      },
+      "resposta_200": "Token",
+      "jwt": false
+    },
+    {
+      "metodo": "POST",
+      "rota": "/predict",
+      "entrada": {
+        "media_type": "application/json",
+        "modelo": "PredictRequest"
+      },
+      "resposta_200": "PredictResponse",
+      "jwt": true
+    },
+    {
+      "metodo": "GET",
+      "rota": "/predictions/{prediction_id}",
+      "entrada": {
+        "parametro": "prediction_id",
+        "tipo": "integer"
+      },
+      "resposta_200": "PredictResponse",
+      "jwt": true
+    },
+    {
+      "metodo": "POST",
+      "rota": "/classify",
+      "entrada": {
+        "media_type": "application/json",
+        "modelo": "ClassifyRequest"
+      },
+      "resposta_200": "ClassifyResponse",
+      "jwt": true
+    },
+    {
+      "metodo": "GET",
+      "rota": "/faq/{categoria}",
+      "entrada": {
+        "parametro": "categoria",
+        "tipo": "string"
+      },
+      "resposta_200": "FaqResponse",
+      "jwt": true
+    }
+  ],
+  "swagger_renderizado": {
+    "title": "E-ComShield API - Swagger UI",
+    "operations": [
+      "/health",
+      "/auth/token",
+      "/classify",
+      "/faq/{categoria}",
+      "/predict",
+      "/predictions/{prediction_id}"
+    ]
+  }
+}

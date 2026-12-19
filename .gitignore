@@ -55,8 +55,11 @@ data/external/*
 
 # Bancos de dados locais
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
+data/sessoes/
 
 # =============================================================================
 # Jupyter Notebook
@@ -165,6 +168,12 @@ bandit-report.json
 safety-report.json
 trivy-report.*
 semgrep-*.json
+
+# Verificações de laboratório e registros brutos mantidos apenas localmente
+/scripts/poc_achados_locais.py
+/scripts/verificacao_autorizacao_local.py
+/pentest/evidencias/local/
+/pentest/evidencias/images/
 
 # =============================================================================
 # CI/CD e infra

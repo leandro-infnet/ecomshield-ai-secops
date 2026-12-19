@@ -1,11 +1,13 @@
-# 🛡️ E-ComShield — TP4
+# 🛡️ E-ComShield — TP5
 
 API demonstrativa de atendimento que classifica 27 intenções de textos em inglês. `POST /classify` exige um JSON Web Token (JWT) válido e retorna a intenção e a probabilidade estimadas pelo pipeline treinado. O agente usa o OpenAI Agents SDK com Gemini e consulta a API como ferramenta de triagem.
 
 ## 📚 Percurso de leitura
 
-- [Relatório do TP4](docs/tp4-relatorio.md), [notebook executado](notebooks/03_classificacao_ecomshield.ipynb) e [pipeline serializado](artifacts/intent-classifier.joblib)
-- [Log parcial da avaliação de segurança](pentest/log_parcial.md)
+- [Agente de atendimento](scripts/agente_atendimento.py), [rota de FAQ](app/api/routes/faq.py), [notebook de classificação](notebooks/03_classificacao_ecomshield.ipynb) e [pipeline serializado](artifacts/intent-classifier.joblib)
+- [Evidência de persistência e isolamento do agente](docs/evidencias-tp5/agente-persistencia.md) e [comparação de controle de ciclo](docs/evidencias-tp5/agente-controle-ciclo.md)
+- [Relatório técnico de avaliação defensiva](pentest/relatorio-final.md), [log de pentest da API própria](pentest/log-pentest.md), [resposta técnica às vulnerabilidades](pentest/resposta-colega.md) e [saída da suíte pytest](pentest/evidencias/pytest-assessment.txt)
+- [Cobertura da rubrica do Assessment, critério a critério](docs/assessment-cobertura.md)
 - [Fluxo de dados](docs/architecture/dfd.md), [ameaças](docs/security/stride.md), [glossário](docs/glossario.md) e [changelog](CHANGELOG.md)
 
 ### Histórico
@@ -48,17 +50,23 @@ venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-
 
 Em `/docs`, autentique-se e execute `POST /classify` com `{"texto_cliente": "I want to track my order."}`. A resposta traz `intencao_prevista` e `probabilidade`, sem persistir a mensagem. A rota remove espaços nas extremidades e exige de 5 a 100 caracteres. Entradas inválidas recebem 422. A API carrega o artefato local confiável na inicialização, sem precisar do CSV para servir requisições.
 
-`POST /predict` registra predições demonstrativas com intenção fixa. `GET /predictions/{id}` retorna o registro do dono autenticado ou 404. As três rotas protegidas exigem `Authorization: Bearer <token>`.
+`POST /predict` registra predições demonstrativas com intenção fixa. `GET /predictions/{id}` retorna o registro do dono autenticado ou 404. `GET /faq/{categoria}` devolve orientações demonstrativas para uma categoria fechada (`entrega`, `reembolso`, `cancelamento`, `pagamento`, `conta` ou `atendimento`). As quatro rotas protegidas exigem `Authorization: Bearer <token>`.
 
 ### Agente de atendimento
 
-Com a API em execução, defina `GEMINI_API_KEY` no `.env` local e atribua a `ECOMSHIELD_JWT` o `access_token` obtido em `/auth/token`. O modelo padrão é `gemini-3.1-flash-lite`. Para reproduzir a conversa de três turnos verificada com Gemini 3.5 Flash-Lite:
+Com a API em execução, defina `GEMINI_API_KEY` no `.env` local e atribua a `ECOMSHIELD_JWT` o `access_token` obtido em `/auth/token`. O modelo padrão é `gemini-3.1-flash-lite`. O agente usa `SQLiteSession` em arquivo (padrão `data/sessoes/atendimento.db`, permissão `0600`), possui as ferramentas `classificar_intencao` e `consultar_faq` (entrada Pydantic via `requests`) e aceita controle do ciclo por `--cenario`:
 
 ```bash
-GEMINI_MODEL=gemini-3.5-flash-lite venv/bin/python -m scripts.agente_atendimento --demo
+# Persistência entre processos com o mesmo ID de sessão
+venv/bin/python -m scripts.agente_atendimento --sessao cliente-A --mensagem "I want to track my synthetic order SYN-402."
+venv/bin/python -m scripts.agente_atendimento --sessao cliente-A --mensagem "Can I get a refund for that same order?"
+
+# Comparação de comportamento (padrao, stop_first, forcar)
+venv/bin/python -m scripts.agente_atendimento --sessao cen-stop --cenario stop_first --mensagem "I want to track my order."
+venv/bin/python -m scripts.agente_atendimento --sessao cen-forcar --cenario forcar --ferramenta consultar_faq --mensagem "I want to track my order."
 ```
 
-Remova `--demo` para digitar mensagens no console. Use dados sintéticos, pois as mensagens e o histórico são enviados ao Gemini. O JWT fica no cliente HTTP da ferramenta. Se expirar, obtenha outro em `/auth/token`.
+Use `--demo` para enviar as três mensagens sintéticas padrão ou omita `--mensagem`/`--demo` para modo interativo. Use dados sintéticos, pois mensagens e histórico são enviados ao Gemini. O banco de sessões em `data/sessoes/` é ignorado pelo Git. O JWT fica no contexto local das ferramentas; se expirar, obtenha outro em `/auth/token`.
 
 ### Reproduzir o treinamento
 
@@ -72,14 +80,28 @@ A API valida assinatura HS256, expiração e sujeito do JWT contra usuário exis
 
 O SQLite local é demonstrativo. Migrações, recuperação de conta, rotação de chave, TLS na própria aplicação e monitoramento de abuso estão fora do escopo atual. `/predict` armazena textos no banco local. O classificador foi avaliado em inglês e nas 27 intenções do Bitext. A probabilidade retornada é a estimativa da regressão logística, sem validação de calibração.
 
+### Evidências da avaliação de segurança
+
+O [log de avaliação](pentest/log-pentest.md) reúne os resultados da API própria e identifica o alcance de cada verificação. O [relatório técnico](pentest/relatorio-final.md) documenta os achados, as correções propostas e a regressão do ACH-05. O [registro do pytest](pentest/evidencias/pytest-assessment.txt) acompanha a suíte defensiva.
+
+### Gerar um ZIP auxiliar do projeto
+
+```bash
+venv/bin/python -m pip install PyMuPDF==1.26.7
+venv/bin/python scripts/empacotar_entrega.py --listar
+venv/bin/python scripts/empacotar_entrega.py --pdf nome_sobrenome_PB.PDF --saida ../nome_sobrenome_PB.zip
+```
+
+O script verifica o inventário do Git, recusa links simbólicos e aplica as exclusões locais também aos arquivos já versionados. Para incluir o PDF, exige a leitura do texto com PyMuPDF e recusa anexos e referências locais no documento. A conferência do ZIP compara as entradas gravadas com os bytes já verificados. O dataset em `data/raw/` fica fora do pacote e pode ser obtido pela fonte indicada neste README.
+
 ## ✅ Verificação
 
 ```bash
 venv/bin/python -m pytest tests/ -v
 ```
 
-A suíte usa SQLite temporário, dados sintéticos e desabilita o carregamento de `.env`. Exercita autenticação, isolamento por proprietário, validação de entradas, controles HTTP, carregamento do pipeline e uma sessão de três turnos do agente com provedor simulado. Consulte o [log parcial](pentest/log_parcial.md) para ver o resultado e a cobertura da avaliação de segurança.
+A suíte usa SQLite temporário, dados sintéticos e desabilita o carregamento de `.env`. Exercita autenticação, isolamento por proprietário, validação de entradas, controles HTTP, rota `/faq/{categoria}`, carregamento do pipeline, persistência/isolamento em `SQLiteSession`, chamada Pydantic de `consultar_faq` e os modos `stop_on_first_tool` e `tool_choice` com provedor simulado (75 testes aprovados).
 
 ## Referências
 
-As fontes técnicas e o crédito pelo uso de IA constam no [relatório do TP4](docs/tp4-relatorio.md#referências) e nos relatórios históricos.
+O relatório, as referências e o log parcial do TP4 podem ser consultados no histórico do Git, no commit `1bd8ba1`. Para ler os documentos, use `git show 1bd8ba1:docs/tp4-relatorio.md` e `git show 1bd8ba1:pentest/log_parcial.md`.

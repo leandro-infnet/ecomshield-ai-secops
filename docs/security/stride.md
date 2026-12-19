@@ -34,4 +34,4 @@ O limite de 100 caracteres só contém o tamanho individual do payload. O [relat
 | Negação de serviço | Provedor lento ou muitas chamadas concorrentes | Os clientes têm timeout e o SDK limita o número de iterações por mensagem. A API não tem quota geral de inferência. |
 | Elevação de privilégio | Instruções no texto tentam obter credenciais ou mudar pedidos | A única ferramenta chama o classificador, com URL e JWT fora do esquema visível ao modelo. O prompt orienta a triagem, mas não garante adesão. |
 
-O TP4 não acrescenta trilha de auditoria imutável. Veja o [log parcial](../../pentest/log_parcial.md) para os controles exercitados.
+O TP4 manteve o registro de predições sem trilha de auditoria imutável. Consulte a [suíte de segurança](../../tests/test_security.py) para ver os controles exercitados.
