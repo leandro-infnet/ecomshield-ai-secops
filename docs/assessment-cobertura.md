@@ -105,6 +105,6 @@ No TP4, levantei três hipóteses a partir da revisão defensiva da API do E-Com
 
 ## Entrega final
 
-O material de entrega no Moodle é o PDF `nome_sobrenome_PB.PDF`, com resultados, links para as evidências, pendências e a pasta destinada ao vídeo. O ZIP serve como pacote auxiliar do projeto.
+A entrega no Moodle é um ZIP que inclui o PDF `nome_sobrenome_PB.PDF`. O PDF reúne os resultados, os links para as evidências, as pendências e o endereço da pasta destinada ao vídeo.
 
 A demonstração mostra três intenções em uma conversa, a persistência e o isolamento da sessão e a comparação do controle de ciclo. A gravação do vídeo, o envio ao Drive, a postagem no Moodle e a apresentação ao vivo ainda estão pendentes. O relatório de segurança registra lacunas de evidência sobre atribuição indevida de campos e condições de corrida.
