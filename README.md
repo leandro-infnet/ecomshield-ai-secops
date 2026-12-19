@@ -80,22 +80,9 @@ A API valida assinatura HS256, expiração e sujeito do JWT contra usuário exis
 
 O SQLite local é demonstrativo. Migrações, recuperação de conta, rotação de chave, TLS na própria aplicação e monitoramento de abuso estão fora do escopo atual. `/predict` armazena textos no banco local. O classificador foi avaliado em inglês e nas 27 intenções do Bitext. A probabilidade retornada é a estimativa da regressão logística, sem validação de calibração.
 
-### Reproduzir as verificações locais de segurança
+### Evidências da avaliação de segurança
 
-Os registros de [pentest da API própria](pentest/log-pentest.md) usam um ambiente isolado em loopback, com banco SQLite temporário e as contas sintéticas `alice` e `bob`. Em um terminal, na raiz:
-
-```bash
-PYTHONPATH=. venv/bin/python scripts/ambiente_pentest.py --porta 18081
-```
-
-Em outro terminal, com a API no ar, informe em `--ambiente` o caminho do `ambiente.json` exibido pelo comando anterior:
-
-```bash
-venv/bin/python scripts/verificacao_autorizacao_local.py --ambiente <caminho>/ambiente.json  # BOLA, BFLA e parâmetros malformados
-venv/bin/python scripts/poc_achados_locais.py quota-e-jwt --ambiente <caminho>/ambiente.json  # ACH-01 e ACH-03
-```
-
-O ACH-02 usa as fases `limite-antes` e `limite-depois`, com um reinício do processo entre elas. Os scripts recusam endereços fora de loopback. Nmap, Kiterunner e SQLmap são ferramentas externas; os comandos usados estão no log. O arquivo `ambiente.json` guarda credenciais sintéticas geradas na execução e não deve ser publicado.
+O [log de avaliação](pentest/log-pentest.md) reúne os resultados da API própria e identifica o alcance de cada verificação. O [relatório técnico](pentest/relatorio-final.md) documenta os achados, as correções propostas e a regressão do ACH-05. O [registro do pytest](pentest/evidencias/pytest-assessment.txt) acompanha a suíte defensiva.
 
 ### Gerar um ZIP auxiliar do projeto
 

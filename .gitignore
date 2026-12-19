@@ -169,6 +169,11 @@ safety-report.json
 trivy-report.*
 semgrep-*.json
 
+# Verificações de laboratório e registros brutos mantidos apenas localmente
+/scripts/poc_achados_locais.py
+/scripts/verificacao_autorizacao_local.py
+/pentest/evidencias/local/
+
 # =============================================================================
 # CI/CD e infra
 # =============================================================================
